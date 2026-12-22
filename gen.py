@@ -5,7 +5,7 @@
   python gen.py 1-151            a range
   python gen.py --gen 1-6        whole generations
   python gen.py --force          redo images that already exist
-  python gen.py --only tiles     some outputs only: cards, wallpapers, tiles (comma-separated)
+  python gen.py --only tiles     some outputs only: cards, wallpapers, tiles, posters (comma-separated)
   python gen.py --jobs 8         Pokémon rendered in parallel (default 4)
 """
 import sys
@@ -15,7 +15,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from pokedex.config import GENERATIONS
 from pokedex.formats import already_done, generate
 
-OUTPUT_NAMES = {"cards", "wallpapers", "tiles"}
+OUTPUT_NAMES = {"cards", "wallpapers", "tiles", "posters"}
 
 
 def parse_range(text):
@@ -44,7 +44,7 @@ def parse_args(args):
         elif arg.startswith("--only"):
             opts["only"] = set(value(arg).split(","))
             if not opts["only"] <= OUTPUT_NAMES:
-                sys.exit("--only takes: cards, wallpapers, tiles (comma-separated)")
+                sys.exit("--only takes: cards, wallpapers, tiles, posters (comma-separated)")
         elif arg == "--force":
             opts["force"] = True
         else:
@@ -52,23 +52,23 @@ def parse_args(args):
     return list(dict.fromkeys(ids)) or [1], opts
 
 
-def run_one(pid, only):
+def run_one(pid, only, force):
     try:
-        return pid, generate(pid, only), None
+        return pid, generate(pid, only, force), None
     except Exception as e:  # report it and carry on with the batch
         return pid, [], f"{type(e).__name__}: {e}"
 
 
 def main():
     ids, opts = parse_args(sys.argv[1:])
-    todo = ids if opts["force"] else [i for i in ids if not already_done(i)]
+    todo = ids if opts["force"] else [i for i in ids if not already_done(i, opts["only"])]
     if len(todo) < len(ids):
         print(f"⏭️  Skipping {len(ids) - len(todo)} already generated (use --force to redo)")
 
     failed = []
     start = time.time()
     with ProcessPoolExecutor(max_workers=opts["jobs"]) as pool:
-        futures = [pool.submit(run_one, pid, opts["only"]) for pid in todo]
+        futures = [pool.submit(run_one, pid, opts["only"], opts["force"]) for pid in todo]
         for n, future in enumerate(as_completed(futures), 1):
             pid, log, error = future.result()
             for line in log:

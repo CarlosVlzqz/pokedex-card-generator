@@ -9,12 +9,12 @@ LEFT, RIGHT = u(97), u(750)
 PANEL = (LEFT, u(290), RIGHT, u(650))
 
 
-def draw_panel(img):
+def draw_panel(img, panel=PANEL):
     """Frosted dotted panel: translucent white with faint dots, an ink outline and a soft shadow."""
-    pw, ph = PANEL[2] - PANEL[0], PANEL[3] - PANEL[1]
+    pw, ph = panel[2] - panel[0], panel[3] - panel[1]
     radius = u(10)
     img.alpha_composite(soft_shadow(
-        img.size, lambda dr: dr.rounded_rectangle(PANEL, radius=radius, fill=255), u(8), u(16), 0.15
+        img.size, lambda dr: dr.rounded_rectangle(panel, radius=radius, fill=255), u(8), u(16), 0.15
     ))
 
     step, r = u(3.2), u(0.6)
@@ -28,10 +28,10 @@ def draw_panel(img):
             layer.paste(tile, (x, y))
     mask = Image.new("L", (pw, ph), 0)
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, pw - 1, ph - 1), radius=radius, fill=255)
-    img.alpha_composite(Image.composite(layer, Image.new("RGBA", (pw, ph), (0, 0, 0, 0)), mask), PANEL[:2])
+    img.alpha_composite(Image.composite(layer, Image.new("RGBA", (pw, ph), (0, 0, 0, 0)), mask), panel[:2])
 
     edge = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    ImageDraw.Draw(edge).rounded_rectangle(PANEL, radius=radius, outline=INK + (200,), width=u(1.5))
+    ImageDraw.Draw(edge).rounded_rectangle(panel, radius=radius, outline=INK + (200,), width=u(1.5))
     img.alpha_composite(edge)
 
 
@@ -58,7 +58,7 @@ def draw_badges(img, types, top):
     font = get_font(FONT_MONO, u(16))
     h, gap = u(32), u(12)
     widths = [max(u(104), int(draw.textlength(t.upper(), font=font)) + u(28)) for t in types]
-    x = W // 2 - (sum(widths) + gap * (len(widths) - 1)) / 2
+    x = img.width // 2 - (sum(widths) + gap * (len(widths) - 1)) / 2
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     bd = ImageDraw.Draw(layer)
     for t, bw in zip(types, widths):
@@ -81,45 +81,51 @@ def draw_art(img, sprite, height_m):
     if pos[0] < 0 or pos[1] < 0:
         art = art.crop((max(0, -pos[0]), max(0, -pos[1]), art.width, art.height))
         pos = (max(0, pos[0]), max(0, pos[1]))
+    place_art(img, art, pos)
+
+
+def place_art(img, art, pos):
+    """Composite art at pos with a soft drop shadow."""
     mask = Image.new("L", img.size, 0)
     mask.paste(art.getchannel("A"), pos)
     img.alpha_composite(shadow_from_mask(mask, u(10), u(14), 0.3))
     img.alpha_composite(art, pos)
 
 
+def draw_name(img, name, name_jp, top, size, max_width, jp_size, jp_edge):
+    """The name, letter-spaced with a soft shadow, over the Japanese name huge and faint."""
+    cx = img.width // 2
+    draw = ImageDraw.Draw(img)
+    font = get_font(FONT_TEXT, size, weight=900)
+    while tracked_width(draw, name, font, font.size * 0.2) > max_width:
+        font = get_font(FONT_TEXT, font.size - u(2), weight=900)
+    tracking = font.size * 0.2
+    _, cap_t, _, cap_b = draw.textbbox((0, top), "B", font=font)
+    mid = (cap_t + cap_b) / 2
+
+    if name_jp:
+        while True:
+            jp_font = get_font(FONT_JP, jp_size)
+            l, t, r, _ = draw.textbbox((cx, mid), name_jp, font=jp_font, anchor="mm")
+            if (l >= jp_edge and r <= img.width - jp_edge and t >= u(12)) or jp_size <= u(40):
+                break
+            jp_size -= u(4)
+        jp_layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        ImageDraw.Draw(jp_layer).text((cx, mid), name_jp, font=jp_font, fill=INK + (71,), anchor="mm")
+        img.alpha_composite(jp_layer)
+
+    img.alpha_composite(soft_shadow(
+        img.size, lambda dr: draw_tracked(dr, cx, top, name, font, tracking, 255), u(4), u(10), 0.3
+    ))
+    draw_tracked(ImageDraw.Draw(img), cx, top, name, font, tracking, INK)
+
+
 def render_layout(d, sprite, shiny, background, jp_edge=None):
     """Draw the card's contents over background (a W x H image)."""
     cx = W // 2
     img = background.convert("RGBA")
+    draw_name(img, d["name"], d["name_jp"], u(78), u(66), RIGHT - LEFT + u(60), u(260), jp_edge or u(30))
     draw = ImageDraw.Draw(img)
-
-    # English name, with the Japanese name huge and faint behind it.
-    name_font = get_font(FONT_TEXT, u(66), weight=900)
-    while tracked_width(draw, d["name"], name_font, name_font.size * 0.2) > RIGHT - LEFT + u(60):
-        name_font = get_font(FONT_TEXT, name_font.size - u(2), weight=900)
-    tracking = name_font.size * 0.2
-    name_top = u(78)
-    _, cap_t, _, cap_b = draw.textbbox((0, name_top), "B", font=name_font)
-    name_mid = (cap_t + cap_b) / 2
-
-    if d["name_jp"]:
-        edge = jp_edge or u(30)
-        size = u(260)
-        while True:
-            jp_font = get_font(FONT_JP, size)
-            l, t, r, _ = draw.textbbox((cx, name_mid), d["name_jp"], font=jp_font, anchor="mm")
-            if (l >= edge and r <= W - edge and t >= u(12)) or size <= u(40):
-                break
-            size -= u(4)
-        jp_layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
-        ImageDraw.Draw(jp_layer).text((cx, name_mid), d["name_jp"], font=jp_font, fill=INK + (71,), anchor="mm")
-        img.alpha_composite(jp_layer)
-
-    img.alpha_composite(soft_shadow(
-        img.size, lambda dr: draw_tracked(dr, cx, name_top, d["name"], name_font, tracking, 255), u(4), u(10), 0.3
-    ))
-    draw = ImageDraw.Draw(img)
-    draw_tracked(draw, cx, name_top, d["name"], name_font, tracking, INK)
 
     mono = get_font(FONT_MONO, u(19))
     draw_tracked(draw, cx, u(40), f"NO. {d['number']:04}", mono, mono.size * 0.25, INK)
