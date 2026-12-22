@@ -4,14 +4,13 @@ from io import BytesIO
 from PIL import Image
 
 from .config import (
-    CARD_DIR, EXT, POSTER_DIR, POSTERS, H, JPEG_MIN_QUALITY, JPEG_QUALITY, MAX_BYTES, ROOT, TILE_DIR,
+    CARD_DIR, EXT, H, JPEG_MIN_QUALITY, JPEG_QUALITY, MAX_BYTES, ROOT, TILE_DIR,
     TILE_GRADIENT_STRENGTH, TILE_ROWS, TILE_SCREEN_HEIGHT, TILES, W, WALLPAPER_DIR,
     WALLPAPER_RATIO, WALLPAPER_WIDTH, WALLPAPERS, u,
 )
 from .data import artwork_url, fetch_image, get_pokemon_data
 from .effects import add_grain, dominant_color, linear_gradient, soften, type_rgb
 from .layout import render_layout
-from .posters import load_members, poster_job, render_poster
 
 
 def background_stops(d, sprite):
@@ -85,27 +84,16 @@ def output_paths(d, folder):
     return folder / (base + EXT), folder / (base + "_shiny" + EXT)
 
 
-def already_done(pokemon_id, only=None):
-    if POSTERS and (not only or "posters" in only):
-        return False  # which poster a Pokémon owns is only known after fetching its line
+def already_done(pokemon_id):
     return pokemon_id <= 1025 and all(
         len(glob.glob(str(folder / f"{pokemon_id:04}_*{EXT}"))) >= 2 for folder, _ in OUTPUTS.values()
     )
 
 
-def generate(pokemon_id, only=None, force=True):
+def generate(pokemon_id, only=None):
     """Render and save the normal and shiny images for one Pokémon. Returns log lines."""
-    outputs = [o for name, o in OUTPUTS.items() if not only or name in only]
-    log = []
-    if outputs:
-        log += generate_images(pokemon_id, outputs, force)
-    if POSTERS and (not only or "posters" in only):
-        log += generate_posters(pokemon_id, force)
-    return log
-
-
-def generate_images(pokemon_id, outputs, force):
     d = get_pokemon_data(pokemon_id)
+    outputs = [o for name, o in OUTPUTS.items() if not only or name in only]
     for folder, _ in outputs:
         folder.mkdir(exist_ok=True)
     log = []
@@ -118,30 +106,7 @@ def generate_images(pokemon_id, outputs, force):
         done = []
         for folder, render in outputs:
             path = output_paths(d, folder)[i]
-            if path.exists() and not force:
-                continue
             save_small(render(d, sprite, shiny), path)
             done.append(str(path.relative_to(ROOT)))
-        if done:
-            log.append(f"✅ {d['name']}{' ✦' if shiny else ''} → {', '.join(done)}")
-    return log
-
-
-def generate_posters(pokemon_id, force):
-    job = poster_job(pokemon_id)
-    if not job:
-        return []
-    tree, numbers = job
-    POSTER_DIR.mkdir(exist_ok=True)
-    log = []
-    for shiny in (False, True):
-        members = load_members(numbers, shiny)
-        if not members:
-            log.append(f"⚠️  #{pokemon_id}: no {'shiny ' if shiny else ''}artwork for the whole line, poster skipped")
-            continue
-        path = output_paths(members[tree["number"]][0], POSTER_DIR)[shiny]
-        if path.exists() and not force:
-            continue
-        save_small(render_poster(tree, members, shiny), path)
-        log.append(f"🖼️  {members[tree['number']][0]['name']} line{' ✦' if shiny else ''} → {path.relative_to(ROOT)}")
+        log.append(f"✅ {d['name']}{' ✦' if shiny else ''} → {', '.join(done)}")
     return log

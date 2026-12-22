@@ -29,12 +29,6 @@ TILE_SCREEN_HEIGHT = 2338  # px: 1169 pt "looks like" height x 2 on Retina
 TILE_ROWS = 3
 TILE_GRADIENT_STRENGTH = 0.45  # 1 = the card's colours, 0 = flat main type colour
 
-# One poster per evolution line, each stage at its real relative size.
-POSTERS = True
-POSTER_DIR = ROOT / "posters"
-POSTER_GRID = (1500, 1000)  # grid units, like the card's 850 x 755
-LAST_DEX = 721  # later Pokémon are left out of lines, e.g. Kleavor from Scyther's
-
 # Saved as JPEG at the best quality that stays under MAX_BYTES.
 MAX_BYTES = 1_000_000
 JPEG_QUALITY = 92
