@@ -10,6 +10,7 @@ from .config import (
 )
 from .data import artwork_url, fetch_image, get_pokemon_data
 from .effects import add_grain, dominant_color, linear_gradient, soften, type_rgb
+from . import theme
 from .layout import render_layout
 
 
@@ -17,7 +18,8 @@ def background_stops(d, sprite):
     """Gradient colours, top first: second type, sprite colour, first type."""
     types = [type_rgb(t) for t in d["types"]]
     main = soften(dominant_color(sprite))
-    return [types[1], main, types[0]] if len(types) >= 2 else [main] + types
+    stops = [types[1], main, types[0]] if len(types) >= 2 else [main] + types
+    return [theme.current["shade"](c) for c in stops]
 
 
 def render_card(d, sprite, shiny):
@@ -41,7 +43,7 @@ def render_wallpaper(d, sprite, shiny):
 def render_tile(d, sprite, shiny):
     """The card cropped tight, on a gradient whose top and bottom match so repeats join seamlessly."""
     crop = (u(72), u(20), u(775), u(742))
-    first = type_rgb(d["types"][0])
+    first = theme.current["shade"](type_rgb(d["types"][0]))
     stops = background_stops(d, sprite)
     if stops[-1] == first:
         stops = stops[::-1]
@@ -79,23 +81,31 @@ def save_small(img, path):
         img = img.resize((round(img.width * 0.9), round(img.height * 0.9)), Image.LANCZOS)
 
 
+def themed_outputs(only=None):
+    """(folder, render) for each chosen output, in the current theme's folder."""
+    return [(folder / theme.name, render)
+            for name, (folder, render) in OUTPUTS.items() if not only or name in only]
+
+
 def output_paths(d, folder):
     base = f"{d['number']:04}_{d['slug']}"
-    return folder / (base + EXT), folder / (base + "_shiny" + EXT)
+    return folder / "normal" / (base + EXT), folder / "shiny" / (base + EXT)
 
 
 def already_done(pokemon_id):
     return pokemon_id <= 1025 and all(
-        len(glob.glob(str(folder / f"{pokemon_id:04}_*{EXT}"))) >= 2 for folder, _ in OUTPUTS.values()
+        glob.glob(str(folder / kind / f"{pokemon_id:04}_*{EXT}"))
+        for folder, _ in themed_outputs() for kind in ("normal", "shiny")
     )
 
 
 def generate(pokemon_id, only=None):
     """Render and save the normal and shiny images for one Pokémon. Returns log lines."""
     d = get_pokemon_data(pokemon_id)
-    outputs = [o for name, o in OUTPUTS.items() if not only or name in only]
+    outputs = themed_outputs(only)
     for folder, _ in outputs:
-        folder.mkdir(exist_ok=True)
+        for kind in ("normal", "shiny"):
+            (folder / kind).mkdir(parents=True, exist_ok=True)
     log = []
     for i, shiny in enumerate((False, True)):
         url = artwork_url(d, shiny)

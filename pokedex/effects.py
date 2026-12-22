@@ -66,10 +66,10 @@ def linear_gradient(size, stops):
     return strip.transpose(Image.Transpose.ROTATE_270).resize((w, h))
 
 
-def shadow_from_mask(mask, offset, blur, opacity):
+def shadow_from_mask(mask, offset, blur, opacity, color=(0, 0, 0)):
     mask = mask.filter(ImageFilter.GaussianBlur(blur)).point(lambda a: int(a * opacity))
     layer = Image.new("RGBA", mask.size, (0, 0, 0, 0))
-    layer.paste((0, 0, 0, 255), (0, offset), mask)
+    layer.paste(color + (255,), (0, offset), mask)
     return layer
 
 

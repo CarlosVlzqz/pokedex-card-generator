@@ -14,17 +14,18 @@ def u(v):
 
 LANG = "en"  # Pokédex entry language: en, es, fr, de, it, ko, ...
 
-CARD_DIR = ROOT / "cards"
+OUTPUT_DIR = ROOT / "output"  # output/<format>/<theme>/<normal|shiny>/
+CARD_DIR = OUTPUT_DIR / "cards"
 
 WALLPAPERS = True
-WALLPAPER_DIR = ROOT / "wallpapers"
+WALLPAPER_DIR = OUTPUT_DIR / "wallpapers"
 WALLPAPER_RATIO = (9, 16)
 WALLPAPER_WIDTH = 1290  # widest phone screen (iPhone Pro Max)
 
 # macOS "Tile" wallpaper. macOS tiles up from the bottom edge, so a whole number
 # of rows puts the top row's header right at the top of the screen.
 TILES = True
-TILE_DIR = ROOT / "tiles"
+TILE_DIR = OUTPUT_DIR / "tiles"
 TILE_SCREEN_HEIGHT = 2338  # px: 1169 pt "looks like" height x 2 on Retina
 TILE_ROWS = 3
 TILE_GRADIENT_STRENGTH = 0.45  # 1 = the card's colours, 0 = flat main type colour

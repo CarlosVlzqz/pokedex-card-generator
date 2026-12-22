@@ -1,7 +1,8 @@
 from PIL import Image, ImageDraw
 
 from .art import print_art, size_factor
-from .config import FONT_JP, FONT_MONO, FONT_TEXT, GLASS_DOTS, GLASS_FILL, INK, W, u
+from . import theme
+from .config import FONT_JP, FONT_MONO, FONT_TEXT, W, u
 from .effects import draw_star, shadow_from_mask, soft_shadow, type_rgb
 from .text import draw_runs_centered, draw_tracked, get_font, runs_width, text_runs, tracked_width
 
@@ -10,7 +11,8 @@ PANEL = (LEFT, u(290), RIGHT, u(650))
 
 
 def draw_panel(img):
-    """Frosted dotted panel: translucent white with faint dots, an ink outline and a soft shadow."""
+    """Frosted dotted panel: translucent glass with faint dots, an ink outline and a soft shadow."""
+    t = theme.current
     pw, ph = PANEL[2] - PANEL[0], PANEL[3] - PANEL[1]
     radius = u(10)
     img.alpha_composite(soft_shadow(
@@ -18,9 +20,9 @@ def draw_panel(img):
     ))
 
     step, r = u(3.2), u(0.6)
-    tile = Image.new("RGBA", (step, step), (255, 255, 255, GLASS_FILL))
+    tile = Image.new("RGBA", (step, step), t["glass"])
     ImageDraw.Draw(tile).ellipse(
-        (step / 2 - r, step / 2 - r, step / 2 + r, step / 2 + r), fill=INK + (GLASS_DOTS,)
+        (step / 2 - r, step / 2 - r, step / 2 + r, step / 2 + r), fill=t["dots"]
     )
     layer = Image.new("RGBA", (pw, ph))
     for y in range(0, ph, step):
@@ -31,7 +33,7 @@ def draw_panel(img):
     img.alpha_composite(Image.composite(layer, Image.new("RGBA", (pw, ph), (0, 0, 0, 0)), mask), PANEL[:2])
 
     edge = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    ImageDraw.Draw(edge).rounded_rectangle(PANEL, radius=radius, outline=INK + (200,), width=u(1.5))
+    ImageDraw.Draw(edge).rounded_rectangle(PANEL, radius=radius, outline=t["outline"], width=u(1.5))
     img.alpha_composite(edge)
 
 
@@ -73,7 +75,7 @@ def draw_badges(img, types, top):
     img.alpha_composite(layer)
 
 
-def draw_art(img, sprite, height_m):
+def draw_art(img, sprite, height_m, glow_rgb):
     """The artwork centred on the panel, sized by height; giants overflow it."""
     f = size_factor(height_m)
     art = print_art(sprite, int(u(560) * f), int(u(420) * f))
@@ -83,6 +85,8 @@ def draw_art(img, sprite, height_m):
         pos = (max(0, pos[0]), max(0, pos[1]))
     mask = Image.new("L", img.size, 0)
     mask.paste(art.getchannel("A"), pos)
+    if theme.current["glow"]:
+        img.alpha_composite(shadow_from_mask(mask, 0, u(40), theme.current["glow"], glow_rgb))
     img.alpha_composite(shadow_from_mask(mask, u(10), u(14), 0.3))
     img.alpha_composite(art, pos)
 
@@ -90,6 +94,7 @@ def draw_art(img, sprite, height_m):
 def render_layout(d, sprite, shiny, background, jp_edge=None):
     """Draw the card's contents over background (a W x H image)."""
     cx = W // 2
+    INK = theme.current["ink"]
     img = background.convert("RGBA")
     draw = ImageDraw.Draw(img)
 
@@ -112,11 +117,11 @@ def render_layout(d, sprite, shiny, background, jp_edge=None):
                 break
             size -= u(4)
         jp_layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
-        ImageDraw.Draw(jp_layer).text((cx, name_mid), d["name_jp"], font=jp_font, fill=INK + (71,), anchor="mm")
+        ImageDraw.Draw(jp_layer).text((cx, name_mid), d["name_jp"], font=jp_font, fill=INK + (theme.current["jp_alpha"],), anchor="mm")
         img.alpha_composite(jp_layer)
 
     img.alpha_composite(soft_shadow(
-        img.size, lambda dr: draw_tracked(dr, cx, name_top, d["name"], name_font, tracking, 255), u(4), u(10), 0.3
+        img.size, lambda dr: draw_tracked(dr, cx, name_top, d["name"], name_font, tracking, 255), u(4), u(10), theme.current["name_shadow"]
     ))
     draw = ImageDraw.Draw(img)
     draw_tracked(draw, cx, name_top, d["name"], name_font, tracking, INK)
@@ -132,7 +137,7 @@ def render_layout(d, sprite, shiny, background, jp_edge=None):
     draw_badges(img, d["types"], rule_y + u(18))
 
     draw_panel(img)
-    draw_art(img, sprite, d["height_m"])
+    draw_art(img, sprite, d["height_m"], type_rgb(d["types"][0]))
 
     draw = ImageDraw.Draw(img)
     asc, desc = mono.getmetrics()

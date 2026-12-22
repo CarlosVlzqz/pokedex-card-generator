@@ -1,4 +1,5 @@
 """Pokémon cards, phone wallpapers and desktop tiles, from PokéAPI.
+Saved to output/<cards|wallpapers|tiles>/<light|dark>/<normal|shiny>/.
 
   python gen.py                  #1
   python gen.py 25 150           specific Pokédex numbers
@@ -6,12 +7,14 @@
   python gen.py --gen 1-6        whole generations
   python gen.py --force          redo images that already exist
   python gen.py --only tiles     some outputs only: cards, wallpapers, tiles (comma-separated)
+  python gen.py --theme dark     light (default) or dark
   python gen.py --jobs 8         Pokémon rendered in parallel (default 4)
 """
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
+from pokedex import theme
 from pokedex.config import GENERATIONS
 from pokedex.formats import already_done, generate
 
@@ -26,7 +29,7 @@ def parse_range(text):
 
 
 def parse_args(args):
-    opts = {"force": False, "jobs": 4, "only": None}
+    opts = {"force": False, "jobs": 4, "only": None, "theme": "light"}
     ids, rest = [], list(args)
 
     def value(arg):
@@ -45,6 +48,10 @@ def parse_args(args):
             opts["only"] = set(value(arg).split(","))
             if not opts["only"] <= OUTPUT_NAMES:
                 sys.exit("--only takes: cards, wallpapers, tiles (comma-separated)")
+        elif arg.startswith("--theme"):
+            opts["theme"] = value(arg)
+            if opts["theme"] not in theme.THEMES:
+                sys.exit("--theme takes: " + ", ".join(theme.THEMES))
         elif arg == "--force":
             opts["force"] = True
         else:
@@ -52,7 +59,8 @@ def parse_args(args):
     return list(dict.fromkeys(ids)) or [1], opts
 
 
-def run_one(pid, only):
+def run_one(pid, only, theme_name):
+    theme.use(theme_name)
     try:
         return pid, generate(pid, only), None
     except Exception as e:  # report it and carry on with the batch
@@ -61,6 +69,7 @@ def run_one(pid, only):
 
 def main():
     ids, opts = parse_args(sys.argv[1:])
+    theme.use(opts["theme"])
     todo = ids if opts["force"] else [i for i in ids if not already_done(i)]
     if len(todo) < len(ids):
         print(f"⏭️  Skipping {len(ids) - len(todo)} already generated (use --force to redo)")
@@ -68,7 +77,7 @@ def main():
     failed = []
     start = time.time()
     with ProcessPoolExecutor(max_workers=opts["jobs"]) as pool:
-        futures = [pool.submit(run_one, pid, opts["only"]) for pid in todo]
+        futures = [pool.submit(run_one, pid, opts["only"], opts["theme"]) for pid in todo]
         for n, future in enumerate(as_completed(futures), 1):
             pid, log, error = future.result()
             for line in log:
