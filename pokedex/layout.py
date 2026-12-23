@@ -8,15 +8,16 @@ from .text import draw_runs_centered, draw_tracked, get_font, runs_width, text_r
 
 LEFT, RIGHT = u(97), u(750)
 PANEL = (LEFT, u(290), RIGHT, u(650))
+HEADER_DROP = u(22)
 
 
-def draw_panel(img):
+def draw_panel(img, panel=PANEL):
     """Frosted dotted panel: translucent glass with faint dots, an ink outline and a soft shadow."""
     t = theme.current
-    pw, ph = PANEL[2] - PANEL[0], PANEL[3] - PANEL[1]
+    pw, ph = panel[2] - panel[0], panel[3] - panel[1]
     radius = u(10)
     img.alpha_composite(soft_shadow(
-        img.size, lambda dr: dr.rounded_rectangle(PANEL, radius=radius, fill=255), u(8), u(16), 0.15
+        img.size, lambda dr: dr.rounded_rectangle(panel, radius=radius, fill=255), u(8), u(16), 0.15
     ))
 
     step, r = u(3.2), u(0.6)
@@ -30,10 +31,10 @@ def draw_panel(img):
             layer.paste(tile, (x, y))
     mask = Image.new("L", (pw, ph), 0)
     ImageDraw.Draw(mask).rounded_rectangle((0, 0, pw - 1, ph - 1), radius=radius, fill=255)
-    img.alpha_composite(Image.composite(layer, Image.new("RGBA", (pw, ph), (0, 0, 0, 0)), mask), PANEL[:2])
+    img.alpha_composite(Image.composite(layer, Image.new("RGBA", (pw, ph), (0, 0, 0, 0)), mask), panel[:2])
 
     edge = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    ImageDraw.Draw(edge).rounded_rectangle(PANEL, radius=radius, outline=t["outline"], width=u(1.5))
+    ImageDraw.Draw(edge).rounded_rectangle(panel, radius=radius, outline=t["outline"], width=u(1.5))
     img.alpha_composite(edge)
 
 
@@ -91,7 +92,7 @@ def draw_art(img, sprite, height_m, glow_rgb):
     img.alpha_composite(art, pos)
 
 
-def render_layout(d, sprite, shiny, background, jp_edge=None):
+def render_layout(d, sprite, shiny, background, jp_edge=None, entry=True, panel_inset=(0, 0)):
     """Draw the card's contents over background (a W x H image)."""
     cx = W // 2
     INK = theme.current["ink"]
@@ -103,7 +104,8 @@ def render_layout(d, sprite, shiny, background, jp_edge=None):
     while tracked_width(draw, d["name"], name_font, name_font.size * 0.2) > RIGHT - LEFT + u(60):
         name_font = get_font(FONT_TEXT, name_font.size - u(2), weight=900)
     tracking = name_font.size * 0.2
-    name_top = u(78)
+    drop = 0 if entry else HEADER_DROP  # without the entry, the header moves down into its space
+    name_top = u(78) + drop
     _, cap_t, _, cap_b = draw.textbbox((0, name_top), "B", font=name_font)
     name_mid = (cap_t + cap_b) / 2
 
@@ -113,7 +115,7 @@ def render_layout(d, sprite, shiny, background, jp_edge=None):
         while True:
             jp_font = get_font(FONT_JP, size)
             l, t, r, _ = draw.textbbox((cx, name_mid), d["name_jp"], font=jp_font, anchor="mm")
-            if (l >= edge and r <= W - edge and t >= u(12)) or size <= u(40):
+            if (l >= edge and r <= W - edge and t >= u(12) + drop) or size <= u(40):
                 break
             size -= u(4)
         jp_layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
@@ -127,21 +129,23 @@ def render_layout(d, sprite, shiny, background, jp_edge=None):
     draw_tracked(draw, cx, name_top, d["name"], name_font, tracking, INK)
 
     mono = get_font(FONT_MONO, u(19))
-    draw_tracked(draw, cx, u(40), f"NO. {d['number']:04}", mono, mono.size * 0.25, INK)
-
-    line, font = pick_entry(draw, d["entries"], RIGHT - LEFT)
-    draw_runs_centered(draw, (cx, u(186)), text_runs(line, font), INK)
+    draw_tracked(draw, cx, u(40) + drop, f"NO. {d['number']:04}", mono, mono.size * 0.25, INK)
 
     rule_y = u(206)
-    draw.line((LEFT, rule_y, RIGHT, rule_y), fill=INK, width=u(1.5))
+    if entry:
+        line, font = pick_entry(draw, d["entries"], RIGHT - LEFT)
+        draw_runs_centered(draw, (cx, u(186)), text_runs(line, font), INK)
+        draw.line((LEFT, rule_y, RIGHT, rule_y), fill=INK, width=u(1.5))
     draw_badges(img, d["types"], rule_y + u(18))
 
-    draw_panel(img)
+    ix, iy = panel_inset
+    panel = (PANEL[0] + ix, PANEL[1] + iy, PANEL[2] - ix, PANEL[3] - iy)
+    draw_panel(img, panel)
     draw_art(img, sprite, d["height_m"], type_rgb(d["types"][0]))
 
     draw = ImageDraw.Draw(img)
     asc, desc = mono.getmetrics()
     draw_tracked(draw, cx, u(712) - (asc + desc) / 2, d["genus"].upper(), mono, mono.size * 0.2, INK)
     if shiny:
-        draw_star(draw, RIGHT - u(24), PANEL[1] + u(24), u(12), INK)
+        draw_star(draw, panel[2] - u(24), panel[1] + u(24), u(12), INK)
     return img

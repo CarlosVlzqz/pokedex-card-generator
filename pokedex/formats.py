@@ -4,8 +4,8 @@ from io import BytesIO
 from PIL import Image
 
 from .config import (
-    CARD_DIR, EXT, OUTPUT_DIR, H, JPEG_MIN_QUALITY, JPEG_QUALITY, MAX_BYTES, ROOT, TILE_DIR,
-    TILE_ROWS, TILE_SCREEN_HEIGHT, TILES, W, WALLPAPER_DIR,
+    CARD_DIR, LANDSCAPE_DIR, LANDSCAPE_SIZE, LANDSCAPES, EXT, OUTPUT_DIR, H, JPEG_MIN_QUALITY, JPEG_QUALITY, MAX_BYTES, ROOT, TILE_DIR,
+    TILE_CROP, TILE_ENTRY, TILE_PANEL_INSET, TILE_ROWS, TILE_SCREEN_HEIGHT, TILES, W, WALLPAPER_DIR,
     WALLPAPER_RATIO, WALLPAPER_WIDTH, WALLPAPERS, u,
 )
 from .data import artwork_url, fetch_image, get_pokemon_data
@@ -39,10 +39,11 @@ def render_wallpaper(d, sprite, shiny):
 
 
 def render_tile(d, sprite, shiny):
-    """The card cropped tight to its header and panel, on the card's own gradient."""
-    crop = (u(72), u(20), u(775), u(742))
+    """The card without its entry, on a smaller panel, on the card's own gradient."""
+    crop = TILE_CROP
     bg = linear_gradient((W, H), background_stops(d, sprite))
-    return finish_tile(render_layout(d, sprite, shiny, bg, jp_edge=u(84)).crop(crop))
+    img = render_layout(d, sprite, shiny, bg, jp_edge=crop[0] + u(20), entry=TILE_ENTRY, panel_inset=TILE_PANEL_INSET)
+    return finish_tile(img.crop(crop))
 
 
 def finish_tile(img):
@@ -51,9 +52,20 @@ def finish_tile(img):
     return add_grain(img.convert("RGB"), theme.current["grain"])
 
 
+def render_landscape(d, sprite, shiny):
+    """The card centred on a wide canvas, its gradient running the full height."""
+    lw, lh = LANDSCAPE_SIZE
+    bg = linear_gradient((lw, lh), background_stops(d, sprite)).convert("RGBA")
+    left, top = (lw - W) // 2, (lh - H) // 2
+    bg.paste(render_layout(d, sprite, shiny, bg.crop((left, top, left + W, top + H))), (left, top))
+    return add_grain(bg.convert("RGB"), theme.current["grain"])
+
+
 OUTPUTS = {"cards": (CARD_DIR, render_card)}
 if WALLPAPERS:
     OUTPUTS["wallpapers"] = (WALLPAPER_DIR, render_wallpaper)
+if LANDSCAPES:
+    OUTPUTS["landscapes"] = (LANDSCAPE_DIR, render_landscape)
 if TILES:
     OUTPUTS["tiles"] = (TILE_DIR, render_tile)
 

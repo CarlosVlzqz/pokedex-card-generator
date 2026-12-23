@@ -25,12 +25,19 @@ WALLPAPER_DIR = OUTPUT_DIR / "wallpapers"
 WALLPAPER_RATIO = (9, 16)
 WALLPAPER_WIDTH = 1080  # vertical 1080x1920 monitor
 
+LANDSCAPES = True
+LANDSCAPE_DIR = OUTPUT_DIR / "landscapes"
+LANDSCAPE_SIZE = (3024, 1964)  # MacBook Pro 14" built-in display
+
 # macOS "Tile" wallpaper. macOS tiles up from the bottom edge, so a whole number
 # of rows puts the top row's header right at the top of the screen.
 TILES = True
 TILE_DIR = OUTPUT_DIR / "tiles"
 TILE_SCREEN_HEIGHT = 2338  # px: 1169 pt "looks like" height x 2 on Retina
 TILE_ROWS = 3
+TILE_CROP = (u(30), u(0), u(820), u(755))  # the part of the card a tile shows
+TILE_ENTRY = False  # the Pokédex entry line and its rule
+TILE_PANEL_INSET = (u(60), u(20))  # the panel this much smaller on each side (the art keeps its size)
 
 # Saved as JPEG at the best quality that stays under MAX_BYTES.
 MAX_BYTES = 1_000_000

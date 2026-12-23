@@ -1,12 +1,12 @@
 """Pokémon cards, phone wallpapers and desktop tiles, from PokéAPI.
-Saved to output/<cards|wallpapers|tiles>/<light|dark>/ (shinies end in _shiny).
+Saved to output/<cards|wallpapers|landscapes|tiles>/<light|dark>/ (shinies end in _shiny).
 
   python gen.py                  #1
   python gen.py 25 150           specific Pokédex numbers
   python gen.py 1-151            a range
   python gen.py --gen 1-6        whole generations
   python gen.py --force          redo images that already exist
-  python gen.py --only tiles     some outputs only: cards, wallpapers, tiles (comma-separated)
+  python gen.py --only tiles     some outputs only: cards, wallpapers, landscapes, tiles (comma-separated)
   python gen.py --theme dark     light (default) or dark
   python gen.py --preview dark-38  render the preview set (or given numbers) into previews/dark-38/ with a contact sheet
   python gen.py --jobs 8         Pokémon rendered in parallel (default 4)
@@ -20,7 +20,7 @@ from pokedex.config import GENERATIONS, PREVIEW_DIR, PREVIEW_IDS
 from pokedex.formats import already_done, generate, set_output_root
 from pokedex.sheet import contact_sheet, tile_sheet
 
-OUTPUT_NAMES = {"cards", "wallpapers", "tiles"}
+OUTPUT_NAMES = {"cards", "wallpapers", "landscapes", "tiles"}
 
 
 def parse_range(text):
@@ -49,7 +49,7 @@ def parse_args(args):
         elif arg.startswith("--only"):
             opts["only"] = set(value(arg).split(","))
             if not opts["only"] <= OUTPUT_NAMES:
-                sys.exit("--only takes: cards, wallpapers, tiles (comma-separated)")
+                sys.exit("--only takes: cards, wallpapers, landscapes, tiles (comma-separated)")
         elif arg.startswith("--theme"):
             opts["theme"] = value(arg)
             if opts["theme"] not in theme.THEMES:

@@ -28,8 +28,8 @@ def contact_sheet(root, theme_name, ids):
 
 def tile_sheet(root, theme_name, ids, columns=5, rows=2):
     """Normal tiles edge to edge as macOS lays them out, repeated down, to show how rows join."""
-    paths = [p for i in ids[:columns] for p in sorted((root / "tiles" / theme_name).glob(f"{i:04}_*{EXT}"))
-             if not p.stem.endswith("_shiny")]
+    paths = [p for i in ids for p in sorted((root / "tiles" / theme_name).glob(f"{i:04}_*{EXT}"))
+             if not p.stem.endswith("_shiny")][:columns]
     if not paths:
         return root
     tiles = [Image.open(p) for p in paths]
