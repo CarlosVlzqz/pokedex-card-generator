@@ -26,25 +26,6 @@ def dot_pattern(size, step, radius, dot, bg):
     return pattern
 
 
-def dominant_color(sprite):
-    """Most common colour of the sprite, ignoring outlines and highlights."""
-    small = sprite.copy()
-    small.thumbnail((96, 96))
-    pixels = [
-        p[:3]
-        for p in small.get_flattened_data()
-        if p[3] > 200 and not all(c > 235 for c in p[:3]) and not all(c < 40 for c in p[:3])
-    ]
-    if not pixels:
-        return (200, 200, 200)
-    strip = Image.new("RGB", (len(pixels), 1))
-    strip.putdata(pixels)
-    quant = strip.quantize(colors=6)
-    palette = quant.getpalette()
-    _, index = max(quant.getcolors())
-    return tuple(palette[index * 3 : index * 3 + 3])
-
-
 def soften(rgb, min_light=0.42, max_light=0.82):
     """Clamp lightness so very dark or pale sprites don't hurt the text's contrast."""
     h, l, s = colorsys.rgb_to_hls(*(c / 255 for c in rgb))

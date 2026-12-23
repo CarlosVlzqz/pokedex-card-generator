@@ -4,27 +4,25 @@ from io import BytesIO
 from PIL import Image
 
 from .config import (
-    CARD_DIR, EXT, H, JPEG_MIN_QUALITY, JPEG_QUALITY, MAX_BYTES, ROOT, TILE_DIR,
-    TILE_GRADIENT_STRENGTH, TILE_ROWS, TILE_SCREEN_HEIGHT, TILES, W, WALLPAPER_DIR,
+    CARD_DIR, EXT, OUTPUT_DIR, H, JPEG_MIN_QUALITY, JPEG_QUALITY, MAX_BYTES, ROOT, TILE_DIR,
+    TILE_ROWS, TILE_SCREEN_HEIGHT, TILES, W, WALLPAPER_DIR,
     WALLPAPER_RATIO, WALLPAPER_WIDTH, WALLPAPERS, u,
 )
 from .data import artwork_url, fetch_image, get_pokemon_data
-from .effects import add_grain, dominant_color, linear_gradient, soften, type_rgb
+from .effects import add_grain, linear_gradient
 from . import theme
 from .layout import render_layout
+from .palette import pokemon_stops
 
 
 def background_stops(d, sprite):
     """Gradient colours, top first: second type, sprite colour, first type."""
-    types = [type_rgb(t) for t in d["types"]]
-    main = soften(dominant_color(sprite))
-    stops = [types[1], main, types[0]] if len(types) >= 2 else [main] + types
-    return [theme.current["shade"](c) for c in stops]
+    return [theme.current["shade"](c) for c in pokemon_stops(d, sprite)]
 
 
 def render_card(d, sprite, shiny):
     bg = linear_gradient((W, H), background_stops(d, sprite))
-    return add_grain(render_layout(d, sprite, shiny, bg).convert("RGB"))
+    return add_grain(render_layout(d, sprite, shiny, bg).convert("RGB"), theme.current["grain"])
 
 
 def render_wallpaper(d, sprite, shiny):
@@ -34,30 +32,23 @@ def render_wallpaper(d, sprite, shiny):
     bg = linear_gradient((W, tall_h), background_stops(d, sprite)).convert("RGBA")
     top = (tall_h - H) // 2
     bg.paste(render_layout(d, sprite, shiny, bg.crop((0, top, W, top + H))), (0, top))
-    img = add_grain(bg.convert("RGB"))
+    img = add_grain(bg.convert("RGB"), theme.current["grain"])
     if img.width > WALLPAPER_WIDTH:
         img = img.resize((WALLPAPER_WIDTH, round(img.height * WALLPAPER_WIDTH / img.width)), Image.LANCZOS)
     return img
 
 
 def render_tile(d, sprite, shiny):
-    """The card cropped tight, on a gradient whose top and bottom match so repeats join seamlessly."""
+    """The card cropped tight to its header and panel, on the card's own gradient."""
     crop = (u(72), u(20), u(775), u(742))
-    first = theme.current["shade"](type_rgb(d["types"][0]))
-    stops = background_stops(d, sprite)
-    if stops[-1] == first:
-        stops = stops[::-1]
-    elif stops[0] != first:
-        stops = [first] + stops
-    stops = [tuple(round(f + (c - f) * TILE_GRADIENT_STRENGTH) for f, c in zip(first, st)) for st in stops]
-    stops = stops + stops[-2::-1]
-    bg = Image.new("RGB", (W, H))
-    bg.paste(linear_gradient((W, crop[3] - crop[1]), stops), (0, crop[1]))
+    bg = linear_gradient((W, H), background_stops(d, sprite))
+    return finish_tile(render_layout(d, sprite, shiny, bg, jp_edge=u(84)).crop(crop))
 
-    img = render_layout(d, sprite, shiny, bg, jp_edge=u(84)).crop(crop)
+
+def finish_tile(img):
     tile_h = round(TILE_SCREEN_HEIGHT / TILE_ROWS)
     img = img.resize((round(img.width * tile_h / img.height), tile_h), Image.LANCZOS)
-    return add_grain(img.convert("RGB"))
+    return add_grain(img.convert("RGB"), theme.current["grain"])
 
 
 OUTPUTS = {"cards": (CARD_DIR, render_card)}
@@ -81,21 +72,29 @@ def save_small(img, path):
         img = img.resize((round(img.width * 0.9), round(img.height * 0.9)), Image.LANCZOS)
 
 
+output_root = OUTPUT_DIR
+
+
+def set_output_root(path):
+    """Write under path instead of output/, keeping the same layout (used by previews)."""
+    global output_root
+    output_root = path
+
+
 def themed_outputs(only=None):
     """(folder, render) for each chosen output, in the current theme's folder."""
-    return [(folder / theme.name, render)
+    return [(output_root / folder.relative_to(OUTPUT_DIR) / theme.name, render)
             for name, (folder, render) in OUTPUTS.items() if not only or name in only]
 
 
 def output_paths(d, folder):
     base = f"{d['number']:04}_{d['slug']}"
-    return folder / "normal" / (base + EXT), folder / "shiny" / (base + EXT)
+    return folder / (base + EXT), folder / (base + "_shiny" + EXT)
 
 
 def already_done(pokemon_id):
     return pokemon_id <= 1025 and all(
-        glob.glob(str(folder / kind / f"{pokemon_id:04}_*{EXT}"))
-        for folder, _ in themed_outputs() for kind in ("normal", "shiny")
+        len(glob.glob(str(folder / f"{pokemon_id:04}_*{EXT}"))) >= 2 for folder, _ in themed_outputs()
     )
 
 
@@ -104,8 +103,7 @@ def generate(pokemon_id, only=None):
     d = get_pokemon_data(pokemon_id)
     outputs = themed_outputs(only)
     for folder, _ in outputs:
-        for kind in ("normal", "shiny"):
-            (folder / kind).mkdir(parents=True, exist_ok=True)
+        folder.mkdir(parents=True, exist_ok=True)
     log = []
     for i, shiny in enumerate((False, True)):
         url = artwork_url(d, shiny)

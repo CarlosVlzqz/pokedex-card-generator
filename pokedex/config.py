@@ -14,13 +14,16 @@ def u(v):
 
 LANG = "en"  # Pokédex entry language: en, es, fr, de, it, ko, ...
 
-OUTPUT_DIR = ROOT / "output"  # output/<format>/<theme>/<normal|shiny>/
+OUTPUT_DIR = ROOT / "output"  # output/<format>/<theme>/, shinies end in _shiny
+PREVIEW_DIR = ROOT / "previews"  # previews/<name>/, same layout plus sheet-<theme>.jpg
+# Charizard, Wailord, Snorlax, Metagross, Joltik, Dragonite, Lugia, Palkia, Luxio, Giratina
+PREVIEW_IDS = [6, 321, 143, 376, 595, 149, 249, 484, 404, 487]
 CARD_DIR = OUTPUT_DIR / "cards"
 
 WALLPAPERS = True
 WALLPAPER_DIR = OUTPUT_DIR / "wallpapers"
 WALLPAPER_RATIO = (9, 16)
-WALLPAPER_WIDTH = 1290  # widest phone screen (iPhone Pro Max)
+WALLPAPER_WIDTH = 1080  # vertical 1080x1920 monitor
 
 # macOS "Tile" wallpaper. macOS tiles up from the bottom edge, so a whole number
 # of rows puts the top row's header right at the top of the screen.
@@ -28,7 +31,6 @@ TILES = True
 TILE_DIR = OUTPUT_DIR / "tiles"
 TILE_SCREEN_HEIGHT = 2338  # px: 1169 pt "looks like" height x 2 on Retina
 TILE_ROWS = 3
-TILE_GRADIENT_STRENGTH = 0.45  # 1 = the card's colours, 0 = flat main type colour
 
 # Saved as JPEG at the best quality that stays under MAX_BYTES.
 MAX_BYTES = 1_000_000
